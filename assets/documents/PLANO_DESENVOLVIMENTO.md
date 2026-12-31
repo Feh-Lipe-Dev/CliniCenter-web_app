@@ -35,14 +35,16 @@ permissões. O guia visual está em
 
 ### RF2 — Cadastros clínicos
 
-**Branch planejada:** `feat/cadastros-clinicos`.
+**Status: implementado na `feat/cadastros-clinicos`; aguardando revisão.**
 
 - Pacientes: listar, buscar por nome, paginar, consultar, cadastrar e editar;
   excluir somente para ADMIN.
+- No formulário de pacientes, exibir a máscara de CPF `XXX.XXX.XXX-XX` durante a
+  digitação e enviar os 11 dígitos à API.
 - Médicos: listar e filtrar por nome/especialidade; ADMIN pode cadastrar, editar
   e excluir.
-- Especialidades: listar e filtrar por nome; ADMIN pode cadastrar, editar e
-  excluir.
+- Especialidades: listar e paginar; ADMIN pode cadastrar, editar e excluir. O
+  OpenAPI publicado atualmente não oferece filtro por nome para esta lista.
 - Respeitar os campos, limites, conflitos e formatos definidos na API.
 
 ### RF3 — Consultas e relatórios

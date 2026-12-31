@@ -12,7 +12,9 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
 
   switch (error.response.status) {
     case 401:
-      return 'E-mail ou senha inválidos.';
+      return error.config?.url?.endsWith('/auth/login')
+        ? 'E-mail ou senha inválidos.'
+        : 'Sua sessão expirou. Entre novamente.';
     case 409:
       return 'Este e-mail já está cadastrado.';
     case 429:
