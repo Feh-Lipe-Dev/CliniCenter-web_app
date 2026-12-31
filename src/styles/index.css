@@ -10,6 +10,10 @@
   --color-text-secondary: #64748b;
   --color-border: #d8e1e0;
   --color-focus: #0b7a75;
+  --color-status-scheduled: #0369a1;
+  --color-status-completed: #15803d;
+  --color-status-cancelled: #b91c1c;
+  --color-status-warning: #b45309;
 }
 
 :root {
