@@ -13,7 +13,7 @@ export function AuthPageFrame({ title, description, children }: AuthPageFramePro
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md flex-col justify-center">
         <Link
           aria-label="CliniCenter"
-          className="mb-8 text-center text-2xl font-bold tracking-tight text-brand-900"
+          className="mb-8 text-center text-4xl font-bold tracking-tight text-brand-900"
           to="/"
         >
           Clini<span className="text-brand-700">Center</span>
@@ -28,7 +28,7 @@ export function AuthPageFrame({ title, description, children }: AuthPageFramePro
           <p className="mt-2 text-sm leading-6 text-text-secondary">{description}</p>
           <div className="mt-6">{children}</div>
         </section>
-        <p className="mt-6 text-center text-sm text-text-secondary">
+        <p className="mt-6 text-center text-lg text-text-secondary">
           Sua clínica, conectada.
         </p>
       </div>
