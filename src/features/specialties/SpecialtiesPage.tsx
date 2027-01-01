@@ -37,9 +37,6 @@ export function SpecialtiesPage() {
         description="Consulte as especialidades cadastradas."
         title="Especialidades"
       />
-      <p className="rounded-lg border border-border bg-surface px-4 py-3 text-sm text-text-secondary">
-        A API atual não oferece filtro por nome para esta lista.
-      </p>
       {specialtiesQuery.isPending && <LoadingState label="especialidades" />}
       {specialtiesQuery.isError && (
         <RequestError

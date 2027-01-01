@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -135,11 +142,15 @@ beforeEach(() => {
   window.sessionStorage.clear();
   window.history.replaceState({}, '', '/');
   vi.resetAllMocks();
+  mockedListAppointments.mockResolvedValue({
+    data: [],
+    meta: { totalRecords: 0, currentPage: 1, limit: 5, totalPages: 0 },
+  });
 });
 
 afterEach(cleanup);
 
-describe('RF1/RF2/RF3 — autenticação, cadastros e consultas', () => {
+describe('RF1/RF2/RF3/RF4 — autenticação, cadastros, consultas e dashboard', () => {
   it('autentica e carrega o perfil atual antes de abrir o dashboard', async () => {
     window.history.replaceState({}, '', '/login');
     mockedLogin.mockResolvedValue({
@@ -211,6 +222,30 @@ describe('RF1/RF2/RF3 — autenticação, cadastros e consultas', () => {
     render(<App />);
 
     expect(await screen.findAllByRole('link', { name: 'Relatórios' })).toHaveLength(2);
+  });
+
+  it('mantém a navegação móvel em uma barra rolável com rótulos legíveis', async () => {
+    saveAccessToken('existing-token');
+    mockedGetCurrentUser.mockResolvedValue(attendant);
+    window.history.replaceState({}, '', '/dashboard');
+
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Olá, Maria Silva' });
+    const mobileNavigation = screen
+      .getAllByRole('navigation', { name: 'Navegação principal' })
+      .find((navigation) => navigation.classList.contains('overflow-x-auto'));
+
+    if (!mobileNavigation) {
+      throw new Error('Navegação móvel não encontrada.');
+    }
+
+    expect(
+      within(mobileNavigation).getByRole('link', { name: 'Consultas' }),
+    ).toHaveClass('whitespace-nowrap', 'text-text-secondary');
+    expect(
+      within(mobileNavigation).queryByRole('link', { name: 'Relatórios' }),
+    ).not.toBeInTheDocument();
   });
 
   it('exibe o perfil atual e remove a sessão ao sair', async () => {
@@ -342,6 +377,28 @@ describe('RF1/RF2/RF3 — autenticação, cadastros e consultas', () => {
     expect(
       await screen.findByRole('link', { name: 'Cadastrar médico' }),
     ).toBeInTheDocument();
+  });
+
+  it('remove o aviso de filtro indisponível e mantém o estado vazio de especialidades', async () => {
+    saveAccessToken('existing-token');
+    mockedGetCurrentUser.mockResolvedValue(attendant);
+    mockedListSpecialties.mockResolvedValue({
+      data: [],
+      meta: { totalRecords: 0, currentPage: 1, limit: 10, totalPages: 0 },
+    });
+    window.history.replaceState({}, '', '/especialidades');
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Especialidades' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('Ainda não há especialidades cadastradas.'),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('A API atual não oferece filtro por nome para esta lista.'),
+    ).not.toBeInTheDocument();
   });
 
   it('aplica a máscara do CPF enquanto digita e envia somente dígitos à API', async () => {
@@ -568,5 +625,39 @@ describe('RF1/RF2/RF3 — autenticação, cadastros e consultas', () => {
     expect(mockedAppointmentsByDoctor).toHaveBeenCalledOnce();
     expect(mockedDoctorsBySpecialty).toHaveBeenCalledOnce();
     expect(mockedPatientsWithScheduledAppointments).toHaveBeenCalledOnce();
+  });
+
+  it('exibe atalhos permitidos e próximas consultas reais no dashboard', async () => {
+    saveAccessToken('existing-token');
+    mockedGetCurrentUser.mockResolvedValue(admin);
+    mockedListAppointments.mockResolvedValue({
+      data: [appointment],
+      meta: { totalRecords: 1, currentPage: 1, limit: 5, totalPages: 1 },
+    });
+    window.history.replaceState({}, '', '/dashboard');
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Olá, Alex Admin' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Próximas consultas' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Paciente: Joana Exemplo')).toBeInTheDocument();
+    expect(await screen.findByText('Médico: Carlos Médico')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Agendar consulta' })).toHaveAttribute(
+      'href',
+      '/consultas/nova',
+    );
+    expect(screen.getAllByRole('link', { name: 'Relatórios' })).toHaveLength(2);
+    expect(mockedListAppointments).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'agendada',
+        page: 1,
+        limit: 5,
+        from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+      }),
+    );
   });
 });

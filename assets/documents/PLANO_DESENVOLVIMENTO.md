@@ -60,9 +60,13 @@ permissões. O guia visual está em
 
 ### RF4 — Dashboard
 
-- Entregar a visão inicial como parte do RF1, sem números ou gráficos inventados.
-- Evoluir atalhos ou resumos apenas quando houver dados retornados por endpoints
-  reais, conforme o contrato e as etapas RF2/RF3.
+**Status: implementado na `develop`.**
+
+- Exibir saudação, atalhos conforme permissões e acesso rápido ao agendamento.
+- Apresentar até cinco próximas consultas agendadas usando `GET /consultas`;
+  manter estados de carregamento, vazio e erro, sem métricas inventadas.
+- Manter a navegação utilizável em telas pequenas por meio de uma barra
+  horizontal rolável.
 
 ## Requisitos não funcionais (RNF)
 
