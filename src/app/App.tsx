@@ -33,11 +33,6 @@ const DashboardPage = lazy(() =>
     default: module.DashboardPage,
   })),
 );
-const FeaturePlaceholderPage = lazy(() =>
-  import('../pages/FeaturePlaceholderPage').then((module) => ({
-    default: module.FeaturePlaceholderPage,
-  })),
-);
 const PatientsPage = lazy(() =>
   import('../features/patients/PatientsPage').then((module) => ({
     default: module.PatientsPage,
@@ -83,6 +78,21 @@ const SpecialtyFormPage = lazy(() =>
     default: module.SpecialtyFormPage,
   })),
 );
+const AppointmentsPage = lazy(() =>
+  import('../features/appointments/AppointmentsPage').then((module) => ({
+    default: module.AppointmentsPage,
+  })),
+);
+const AppointmentFormPage = lazy(() =>
+  import('../features/appointments/AppointmentFormPage').then((module) => ({
+    default: module.AppointmentFormPage,
+  })),
+);
+const ReportsPage = lazy(() =>
+  import('../features/reports/ReportsPage').then((module) => ({
+    default: module.ReportsPage,
+  })),
+);
 
 export function App() {
   const [queryClient] = useState(
@@ -112,10 +122,8 @@ export function App() {
                 <Route element={<AppShell />}>
                   <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/perfil" element={<ProfilePage />} />
-                  <Route
-                    path="/consultas"
-                    element={<FeaturePlaceholderPage title="Consultas" />}
-                  />
+                  <Route path="/consultas" element={<AppointmentsPage />} />
+                  <Route path="/consultas/nova" element={<AppointmentFormPage />} />
                   <Route path="/pacientes" element={<PatientsPage />} />
                   <Route path="/pacientes/novo" element={<PatientFormPage />} />
                   <Route path="/pacientes/:id" element={<PatientDetailPage />} />
@@ -137,10 +145,7 @@ export function App() {
                     />
                   </Route>
                   <Route element={<RequireRole allowedRoles={['ADMIN']} />}>
-                    <Route
-                      path="/relatorios"
-                      element={<FeaturePlaceholderPage title="Relatórios" />}
-                    />
+                    <Route path="/relatorios" element={<ReportsPage />} />
                   </Route>
                 </Route>
               </Route>

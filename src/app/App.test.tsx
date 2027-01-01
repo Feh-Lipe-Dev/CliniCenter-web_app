@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -13,6 +13,17 @@ import {
   createPatient,
 } from '../features/registry/registryApi';
 import type { Patient } from '../features/registry/registryApi';
+import {
+  cancelAppointment,
+  completeAppointment,
+  createAppointment,
+  getAppointmentsByDoctor,
+  getAppointmentsByStatus,
+  getDoctorsBySpecialty,
+  getPatientsWithScheduledAppointments,
+  listAppointments,
+} from '../features/appointments/appointmentsApi';
+import type { Appointment } from '../features/appointments/appointmentsApi';
 
 vi.mock('../features/auth/authApi', () => ({
   getCurrentUser: vi.fn(),
@@ -38,6 +49,17 @@ vi.mock('../features/registry/registryApi', () => ({
   deleteSpecialty: vi.fn(),
 }));
 
+vi.mock('../features/appointments/appointmentsApi', () => ({
+  listAppointments: vi.fn(),
+  createAppointment: vi.fn(),
+  completeAppointment: vi.fn(),
+  cancelAppointment: vi.fn(),
+  getAppointmentsByStatus: vi.fn(),
+  getAppointmentsByDoctor: vi.fn(),
+  getDoctorsBySpecialty: vi.fn(),
+  getPatientsWithScheduledAppointments: vi.fn(),
+}));
+
 const mockedLogin = vi.mocked(login);
 const mockedRegister = vi.mocked(register);
 const mockedGetCurrentUser = vi.mocked(getCurrentUser);
@@ -46,6 +68,16 @@ const mockedListDoctors = vi.mocked(listDoctors);
 const mockedListSpecialties = vi.mocked(listSpecialties);
 const mockedGetPatient = vi.mocked(getPatient);
 const mockedCreatePatient = vi.mocked(createPatient);
+const mockedListAppointments = vi.mocked(listAppointments);
+const mockedCreateAppointment = vi.mocked(createAppointment);
+const mockedCompleteAppointment = vi.mocked(completeAppointment);
+const mockedCancelAppointment = vi.mocked(cancelAppointment);
+const mockedAppointmentsByStatus = vi.mocked(getAppointmentsByStatus);
+const mockedAppointmentsByDoctor = vi.mocked(getAppointmentsByDoctor);
+const mockedDoctorsBySpecialty = vi.mocked(getDoctorsBySpecialty);
+const mockedPatientsWithScheduledAppointments = vi.mocked(
+  getPatientsWithScheduledAppointments,
+);
 
 const attendant: UserProfile = {
   id: 'attendant-id',
@@ -64,12 +96,39 @@ const admin: UserProfile = {
 };
 
 const patient: Patient = {
-  id: 'patient-id',
+  id: '4f833d59-c52e-4eaf-85cc-8a3c11a16ea4',
   name: 'Joana Exemplo',
   cpf: '52998224725',
   birthDate: '1990-04-12',
   email: 'joana@example.com',
   phone: null,
+};
+
+const doctor = {
+  id: '7cdbcc60-245a-4a2d-b1ef-39352475bd86',
+  name: 'Carlos Médico',
+  crm: '12345-SP',
+  email: 'carlos@example.com',
+  phone: null,
+  specialtyId: '92a2b20f-d265-4bd0-8b5a-8b65314e5537',
+};
+
+const appointment: Appointment = {
+  id: 'appointment-id',
+  doctorId: doctor.id,
+  doctor: {
+    ...doctor,
+    specialty: {
+      id: doctor.specialtyId,
+      name: 'Clínica geral',
+      description: null,
+    },
+  },
+  patientId: patient.id,
+  patient,
+  dateTime: '2035-04-12T13:00:00.000Z',
+  status: 'agendada',
+  observations: null,
 };
 
 beforeEach(() => {
@@ -80,7 +139,7 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe('RF1/RF2 — autenticação e cadastros clínicos', () => {
+describe('RF1/RF2/RF3 — autenticação, cadastros e consultas', () => {
   it('autentica e carrega o perfil atual antes de abrir o dashboard', async () => {
     window.history.replaceState({}, '', '/login');
     mockedLogin.mockResolvedValue({
@@ -315,5 +374,199 @@ describe('RF1/RF2 — autenticação e cadastros clínicos', () => {
         phone: null,
       });
     });
+  });
+
+  it('agenda consulta usando identificadores e horário ISO convertido do fuso local', async () => {
+    saveAccessToken('existing-token');
+    mockedGetCurrentUser.mockResolvedValue(attendant);
+    mockedListPatients.mockResolvedValue({
+      data: [patient],
+      meta: { totalRecords: 1, currentPage: 1, limit: 100, totalPages: 1 },
+    });
+    mockedListDoctors.mockResolvedValue({
+      data: [doctor],
+      meta: { totalRecords: 1, currentPage: 1, limit: 100, totalPages: 1 },
+    });
+    mockedCreateAppointment.mockResolvedValue(appointment);
+    mockedListAppointments.mockResolvedValue({
+      data: [appointment],
+      meta: { totalRecords: 1, currentPage: 1, limit: 10, totalPages: 1 },
+    });
+    window.history.replaceState({}, '', '/consultas/nova');
+    const user = userEvent.setup();
+    const futureDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const dateTimeValue = `${futureDate.getFullYear()}-${String(futureDate.getMonth() + 1).padStart(2, '0')}-${String(futureDate.getDate()).padStart(2, '0')}T14:30`;
+
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Agendar consulta' });
+    await user.type(screen.getByLabelText('Paciente'), patient.name);
+    await user.selectOptions(
+      await screen.findByLabelText('Resultados para paciente'),
+      patient.id,
+    );
+    await user.type(screen.getByLabelText('Médico'), doctor.name);
+    await user.selectOptions(
+      await screen.findByLabelText('Resultados para médico'),
+      doctor.id,
+    );
+    await user.type(screen.getByLabelText('Data e hora'), dateTimeValue);
+    await user.click(screen.getByRole('button', { name: 'Agendar consulta' }));
+
+    await waitFor(() => {
+      expect(mockedCreateAppointment).toHaveBeenCalledWith({
+        doctorId: doctor.id,
+        patientId: patient.id,
+        dateTime: new Date(dateTimeValue).toISOString(),
+      });
+    });
+    expect(
+      await screen.findByText('Consulta agendada com sucesso.'),
+    ).toBeInTheDocument();
+  });
+
+  it('lista consultas e envia filtros selecionados à API', async () => {
+    saveAccessToken('existing-token');
+    mockedGetCurrentUser.mockResolvedValue(attendant);
+    mockedListAppointments.mockResolvedValue({
+      data: [appointment],
+      meta: { totalRecords: 1, currentPage: 1, limit: 10, totalPages: 1 },
+    });
+    window.history.replaceState({}, '', '/consultas');
+    const user = userEvent.setup();
+
+    render(<App />);
+
+    expect(await screen.findByText('Joana Exemplo')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('De'), {
+      target: { value: '2035-04-12' },
+    });
+    fireEvent.change(screen.getByLabelText('Até'), {
+      target: { value: '2035-04-12' },
+    });
+    await user.selectOptions(screen.getByLabelText('Status'), 'agendada');
+
+    await waitFor(() => {
+      expect(mockedListAppointments).toHaveBeenLastCalledWith({
+        page: 1,
+        limit: 10,
+        status: 'agendada',
+        from: new Date('2035-04-12T00:00:00').toISOString(),
+        to: new Date('2035-04-12T23:59:59.999').toISOString(),
+      });
+    });
+  });
+
+  it('pede confirmação antes de cancelar uma consulta agendada', async () => {
+    saveAccessToken('existing-token');
+    mockedGetCurrentUser.mockResolvedValue(attendant);
+    mockedListAppointments.mockResolvedValue({
+      data: [appointment],
+      meta: { totalRecords: 1, currentPage: 1, limit: 10, totalPages: 1 },
+    });
+    mockedCancelAppointment.mockResolvedValue({
+      ...appointment,
+      status: 'cancelada',
+    });
+    window.history.replaceState({}, '', '/consultas');
+    const user = userEvent.setup();
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    render(<App />);
+
+    await screen.findByText('Joana Exemplo');
+    await user.click(screen.getByRole('button', { name: 'Cancelar consulta' }));
+
+    expect(confirmSpy).toHaveBeenCalledOnce();
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('Joana Exemplo'));
+    await waitFor(() => {
+      expect(mockedCancelAppointment).toHaveBeenCalledWith(appointment.id);
+    });
+    confirmSpy.mockRestore();
+  });
+
+  it('registra atendimento e envia observações opcionais', async () => {
+    saveAccessToken('existing-token');
+    mockedGetCurrentUser.mockResolvedValue(attendant);
+    mockedListAppointments.mockResolvedValue({
+      data: [appointment],
+      meta: { totalRecords: 1, currentPage: 1, limit: 10, totalPages: 1 },
+    });
+    mockedCompleteAppointment.mockResolvedValue({
+      ...appointment,
+      status: 'realizada',
+      observations: 'Retorno em 30 dias.',
+    });
+    window.history.replaceState({}, '', '/consultas');
+    const user = userEvent.setup();
+
+    render(<App />);
+
+    await screen.findByText('Joana Exemplo');
+    await user.click(screen.getByRole('button', { name: 'Registrar atendimento' }));
+    await user.type(
+      screen.getByLabelText('Observações (opcional)'),
+      'Retorno em 30 dias.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Confirmar atendimento' }));
+
+    await waitFor(() => {
+      expect(mockedCompleteAppointment).toHaveBeenCalledWith(
+        appointment.id,
+        'Retorno em 30 dias.',
+      );
+    });
+  });
+
+  it('carrega relatórios para ADMIN com os dados retornados pela API', async () => {
+    saveAccessToken('existing-token');
+    mockedGetCurrentUser.mockResolvedValue(admin);
+    mockedAppointmentsByStatus.mockResolvedValue({
+      data: [{ status: 'agendada', count: 4 }],
+    });
+    mockedAppointmentsByDoctor.mockResolvedValue({
+      data: [
+        {
+          doctorId: doctor.id,
+          doctorName: doctor.name,
+          crm: doctor.crm,
+          appointmentCount: 2,
+        },
+      ],
+    });
+    mockedDoctorsBySpecialty.mockResolvedValue({
+      data: [
+        {
+          specialtyId: doctor.specialtyId,
+          specialtyName: 'Clínica geral',
+          doctorCount: 1,
+        },
+      ],
+    });
+    mockedPatientsWithScheduledAppointments.mockResolvedValue({
+      data: [
+        {
+          patientId: patient.id,
+          patientName: patient.name,
+          scheduledAppointmentCount: 1,
+        },
+      ],
+    });
+    window.history.replaceState({}, '', '/relatorios');
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Consultas por status' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Consultas por médico')).toBeInTheDocument();
+    expect(screen.getByText('Médicos por especialidade')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Pacientes com consultas agendadas' }),
+    ).toBeInTheDocument();
+    expect(mockedAppointmentsByStatus).toHaveBeenCalledOnce();
+    expect(mockedAppointmentsByDoctor).toHaveBeenCalledOnce();
+    expect(mockedDoctorsBySpecialty).toHaveBeenCalledOnce();
+    expect(mockedPatientsWithScheduledAppointments).toHaveBeenCalledOnce();
   });
 });

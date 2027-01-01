@@ -16,7 +16,13 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
         ? 'E-mail ou senha inválidos.'
         : 'Sua sessão expirou. Entre novamente.';
     case 409:
-      return 'Este e-mail já está cadastrado.';
+      if (error.config?.url?.endsWith('/auth/register')) {
+        return 'Este e-mail já está cadastrado.';
+      }
+
+      return typeof error.response.data?.error === 'string'
+        ? error.response.data.error
+        : 'Não foi possível concluir a operação porque há um conflito.';
     case 429:
       return 'Muitas tentativas. Aguarde um pouco antes de tentar novamente.';
     default: {

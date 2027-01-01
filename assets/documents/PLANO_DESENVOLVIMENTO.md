@@ -49,7 +49,7 @@ permissões. O guia visual está em
 
 ### RF3 — Consultas e relatórios
 
-**Branch planejada:** `feat/consultas-e-relatorios`.
+**Status: implementado e validado na `feat/consultas-e-relatorios`.**
 
 - Consultas: listar e paginar com filtros por período, status, médico e paciente;
   agendar, atender e cancelar conforme as regras da API.
