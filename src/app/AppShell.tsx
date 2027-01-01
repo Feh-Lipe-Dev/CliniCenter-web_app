@@ -49,7 +49,7 @@ export function AppShell() {
           Clini<span className="text-brand-500">Center</span>
         </Link>
         <nav aria-label="Navegação principal" className="px-3">
-          <NavigationItems items={availableItems} />
+          <NavigationItems items={availableItems} variant="desktop" />
         </nav>
         <div className="mt-auto border-t border-white/15 px-6 py-5">
           <p className="truncate text-sm font-semibold">{user.name}</p>
@@ -82,9 +82,9 @@ export function AppShell() {
         </header>
         <nav
           aria-label="Navegação principal"
-          className="border-b border-border bg-surface px-3 py-2 md:hidden"
+          className="overflow-x-auto border-b border-border bg-surface px-3 py-2 md:hidden"
         >
-          <NavigationItems items={availableItems} />
+          <NavigationItems items={availableItems} variant="mobile" />
         </nav>
         <main className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-8 sm:py-10">
           <Outlet />
@@ -96,21 +96,29 @@ export function AppShell() {
 
 interface NavigationItemsProps {
   items: Array<{ to: string; label: string; role?: UserRole }>;
+  variant: 'desktop' | 'mobile';
 }
 
-function NavigationItems({ items }: NavigationItemsProps) {
+function NavigationItems({ items, variant }: NavigationItemsProps) {
+  const isMobile = variant === 'mobile';
+
   return (
-    <ul className="flex flex-wrap gap-1">
+    <ul className={isMobile ? 'flex w-max min-w-full gap-1' : 'flex flex-col gap-1'}>
       {items.map((item) => (
-        <li className="w-full" key={item.to}>
+        <li className={isMobile ? 'shrink-0' : 'w-full'} key={item.to}>
           <NavLink
             className={({ isActive }) =>
               [
                 'block rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                isMobile && 'whitespace-nowrap',
                 isActive
                   ? 'bg-brand-700 text-white'
-                  : 'text-white/80 hover:bg-white/10 hover:text-white',
-              ].join(' ')
+                  : isMobile
+                    ? 'text-text-secondary hover:bg-canvas hover:text-brand-900'
+                    : 'text-white/80 hover:bg-white/10 hover:text-white',
+              ]
+                .filter(Boolean)
+                .join(' ')
             }
             to={item.to}
           >
